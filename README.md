@@ -4,7 +4,25 @@ USB pen plotter firmware for a stripped Original Prusa i3 MK3 or MK3S. X and Y h
 
 **Use the manual Z build only.** Stock firmware and older Prusa Pen builds expect a PINDA. Never home with those builds after removing the probe.
 
-**Bench status** — Marlin 2.1.3 builds for the Einsy RAMBo. The sender has been tested against a simulated serial device. Homing, travel, and pen pressure still need validation on a real MK3.
+**Bench status** — Marlin 2.1.3 builds for the Einsy RAMBo. The Mac app and the command-line sender have been tested against simulated serial devices. Homing, travel, and pen pressure still need validation on a real MK3.
+
+## Mac control panel
+
+Build the C app on macOS 12 or later with Xcode Command Line Tools. The app uses AppKit and needs no Python environment. The tests use virtual serial ports.
+
+```sh
+make app-test app
+open build/PrusaPen.app
+```
+
+The build also produces `build/PrusaPen.zip` for Apple silicon and Intel Macs. The app is ad hoc signed and has no Apple notarization.
+
+1. Close other serial programs. Select the printer port and click **Connect**. The app checks the manual Z firmware and emergency parser without moving the machine.
+2. Remove the pen for the first test. Clear the full travel path before **Home X + Y**. This moves both axes without lifting the carriage. Choose a jog distance and click an axis button once per move.
+3. To jog Z, measure the gap from pen tip to paper in millimeters and click **Set Z height**. This sets the coordinate without moving either motor. Both Z motors share a driver. There is no automatic Z homing or squaring. Readouts are firmware coordinates, not sensor measurements.
+4. **Release motors** clears the home and height references. After release, idle timeout or reconnect, clear the path, home X/Y again and remeasure the gap.
+
+**Emergency stop** or **Esc** in the control window sends [M112](https://marlinfw.org/docs/gcode/M112.html) immediately, even while waiting for a move to finish. This software stop depends on USB and the controller. Keep the power switch within reach. Check that motion has stopped and reset the board before reconnecting.
 
 ## Check USB
 
