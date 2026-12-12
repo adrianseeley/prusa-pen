@@ -4,7 +4,7 @@ MARLIN_DIR := build/Marlin
 
 .PHONY: firmware configure test
 firmware: configure
-	cd $(MARLIN_DIR) && $(PYTHON) -m platformio run -e rambo
+	$(PYTHON) -m platformio run --project-dir $(MARLIN_DIR) -e rambo
 	cp $(MARLIN_DIR)/.pio/build/rambo/firmware.hex build/prusa-pen.hex
 
 configure:

@@ -13,8 +13,11 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - run: python3 -m pip install -r firmware/requirements.txt
+      - run: python3 -m pip install -r requirements.txt -r firmware/requirements.txt
+      - run: make test
       - run: make firmware
+      - name: Check the compiled M115 identity used by the USB sender
+        run: strings build/Marlin/.pio/build/rambo/firmware.elf | grep -E 'MACHINE_TYPE:Prusa Pen .*EXTRUDER_COUNT:0( |$)'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: prusa-pen-mk3

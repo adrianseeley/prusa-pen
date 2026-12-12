@@ -86,7 +86,8 @@ def configure(source, values, disabled):
 
 if __name__ == "__main__":
     basic = configure(upstream("Configuration.h"), BASIC, BASIC_OFF)
-    basic += "\n#define FAN0_PIN -1\n#define FAN1_PIN -1\n"
+    # Both fan outputs are absent. Marlin otherwise suggests swapping their pins.
+    basic += "\n#define FAN0_PIN -1\n#define FAN1_PIN -1\n#define NO_MK3_FAN_PINS_WARNING\n"
     advanced = configure(upstream("Configuration_adv.h"), ADVANCED, ADVANCED_OFF)
     out = BUILD / "Marlin" / "Marlin"
     out.mkdir(parents=True, exist_ok=True)
