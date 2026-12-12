@@ -10,7 +10,7 @@ from serial.tools.list_ports import comports
 
 
 BAUD = 115200
-LIMITS = {"X": 250, "Y": 210, "Z": 210}
+LIMITS = {"X": 250, "Y": 210, "Z": 10}
 MOVE = re.compile(r"G[01](?:\s*[XYZF](?:\d+(?:\.\d*)?|\.\d+))+")
 FAULT = re.compile(
     r"^start$|^error\b|^resend\b|^rs\b|^!!|unknown command|printer halted|"
@@ -19,8 +19,13 @@ FAULT = re.compile(
 )
 
 
-def prepare(lines):
+def prepare(lines, z_height=None):
     """Validate the whole plot before opening USB, which can reset an Einsy."""
+    if z_height is not None:
+        valid = re.fullmatch(r"[0-9]+(?:\.[0-9]{1,3})?|\.[0-9]{1,3}", z_height)
+        if not valid or not 0 <= float(z_height) <= LIMITS["Z"]:
+            raise ValueError("--z-height must be 0 to 10 mm with up to three decimals")
+        z_height = f"{float(z_height):.3f}"
     commands = []
     absolute = homed = False
     for number, raw in enumerate(lines, 1):
@@ -32,22 +37,32 @@ def prepare(lines):
             raise ValueError(f"invalid or oversized command on {problem}")
         if code == "G90":
             absolute = True
-        elif code == "G28":
+        elif code == "G28 X Y":
+            if homed:
+                raise ValueError(f"repeated homing would reset the Z reference on {problem}")
             homed = True
+            commands.append(code)
+            if z_height is not None:
+                commands.append(f"G92 Z{z_height}")  # Assign measured clearance without moving.
+            continue
+        elif code.startswith("G28"):
+            raise ValueError(f"only G28 X Y is safe without a Z probe on {problem}")
         elif MOVE.fullmatch(code):
             if not (homed and absolute):
-                raise ValueError(f"G28 and G90 required before motion on {problem}")
+                raise ValueError(f"G28 X Y and G90 required before motion on {problem}")
             seen = set()
             for key, value in re.findall(r"([XYZF])([0-9.]+)", code):
                 if key in seen:
                     raise ValueError(f"duplicate {key} on {problem}")
                 seen.add(key)
+                if key == "Z" and z_height is None:
+                    raise ValueError(f"set --z-height to the measured starting height before {problem}")
                 if key == "F":
                     if float(value) <= 0:
                         raise ValueError(f"feed must be positive on {problem}")
                 elif float(value) > LIMITS[key]:
                     raise ValueError(f"outside {key} travel on {problem}")
-        elif code not in ("G28 X Y", "M114", "M119", "M400"):
+        elif code not in ("M114", "M119", "M400"):
             raise ValueError(f"unsupported plotter command on {problem}")
         commands.append(code)
     if not commands:
@@ -88,9 +103,9 @@ def communicate(port, commands=None):
     if commands is None:
         exchange(port, "M119", timeout=8)
         return
-    if not any("MACHINE_TYPE:Prusa Pen " in line and
+    if not any("MACHINE_TYPE:PrusaPen-ManualZ " in line and
                re.search(r"\bEXTRUDER_COUNT:0\b", line) for line in info):
-        raise RuntimeError("expected Prusa Pen firmware with zero extruders. No job sent.")
+        raise RuntimeError("expected PrusaPen-ManualZ firmware with zero extruders. No job sent.")
     for command in commands:
         exchange(port, command)
 
@@ -106,6 +121,9 @@ def main():
     send = sub.add_parser("send", help="stream a job to a converted MK3")
     send.add_argument("port")
     send.add_argument("file", type=Path)
+    for cmd in (check, send):
+        cmd.add_argument("--z-height", metavar="MM",
+                         help="measured pen clearance at start, required for Z moves")
     args = parser.parse_args()
 
     if args.action == "ports":
@@ -114,7 +132,7 @@ def main():
         return
     commands = None
     if args.action in ("check", "send"):
-        commands = prepare(args.file.read_text(encoding="utf-8-sig").splitlines())
+        commands = prepare(args.file.read_text(encoding="utf-8-sig").splitlines(), args.z_height)
         if args.action == "check":
             print(*commands, sep="\n")
             return

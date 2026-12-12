@@ -17,10 +17,12 @@ jobs:
       - run: make test
       - run: make firmware
       - name: Check the compiled M115 identity used by the USB sender
-        run: strings build/Marlin/.pio/build/rambo/firmware.elf | grep -E 'MACHINE_TYPE:Prusa Pen .*EXTRUDER_COUNT:0( |$)'
+        run: strings build/Marlin/.pio/build/rambo/firmware.elf | grep -E 'MACHINE_TYPE:PrusaPen-ManualZ .*EXTRUDER_COUNT:0( |$)'
+      - name: Check for the manual Z homing guard
+        run: strings build/Marlin/.pio/build/rambo/firmware.elf | grep -F 'Prusa Pen: use G28 X Y only'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: prusa-pen-mk3
+          name: prusa-pen-mk3-manual-z
           path: |
             build/prusa-pen.hex
             build/Marlin/Marlin/Configuration*.h
